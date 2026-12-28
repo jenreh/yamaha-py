@@ -27,7 +27,9 @@ def _mock_client(**overrides: object) -> MagicMock:
     m.get_status.return_value = ReceiverStatus(
         host="192.168.1.1", power="on", volume_db=-35.0, input="HDMI1", mute=False
     )
-    m.get_tuner_status.return_value = TunerStatus(band="FM", fm_freq_mhz=89.5, tuned=True)
+    m.get_tuner_status.return_value = TunerStatus(
+        band="FM", fm_freq_mhz=89.5, tuned=True
+    )
     m.get_netradio_status.return_value = NetRadioStatus(
         playback="Play", station="1LIVE"
     )
@@ -420,12 +422,13 @@ class TestRawCLI:
 
 class TestCommonOptions:
     def test_invalid_zone_exits_with_2(self) -> None:
-        import click
+        import typer
 
         from yamactl.cli._common import make_client
 
-        with pytest.raises(click.exceptions.Exit):
+        with pytest.raises(typer.Exit) as exc_info:
             make_client(None, "invalid_zone")
+        assert exc_info.value.exit_code == 2
 
 
 # ── Error handling ────────────────────────────────────────────────────────────
@@ -558,7 +561,9 @@ class TestDiscoverCLI:
 
         candidates = [DiscoveryCandidate(host="192.168.1.50", ynca_available=True)]
         with patch("yamactl.discovery.network.scan_subnet", return_value=candidates):
-            result = runner.invoke(app, ["discover", "--subnet", "192.168.1.0/24", "--json"])
+            result = runner.invoke(
+                app, ["discover", "--subnet", "192.168.1.0/24", "--json"]
+            )
         assert result.exit_code == 0
         # Output starts with "Scanning …\n" then JSON
         json_part = result.output.split("\n", 1)[1]
@@ -581,13 +586,19 @@ class TestAppRun:
         from yamactl.cli.app import run
         from yamactl.core.errors import ReceiverUnavailable
 
-        with patch("yamactl.cli.app.app", side_effect=ReceiverUnavailable("gone")), pytest.raises(SystemExit) as exc_info:
+        with (
+            patch("yamactl.cli.app.app", side_effect=ReceiverUnavailable("gone")),
+            pytest.raises(SystemExit) as exc_info,
+        ):
             run()
         assert exc_info.value.code != 0
 
     def test_run_keyboard_interrupt_exits_130(self) -> None:
         from yamactl.cli.app import run
 
-        with patch("yamactl.cli.app.app", side_effect=KeyboardInterrupt), pytest.raises(SystemExit) as exc_info:
+        with (
+            patch("yamactl.cli.app.app", side_effect=KeyboardInterrupt),
+            pytest.raises(SystemExit) as exc_info,
+        ):
             run()
         assert exc_info.value.code == 130
